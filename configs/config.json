@@ -1,0 +1,104 @@
+{
+  "timings": {
+    "bounty_rune_warning": {
+      "interval": 180,
+      "warning_seconds": 30,
+      "enabled": true
+    },
+    "power_rune_warning": {
+      "first_spawn": 360,
+      "interval": 120,
+      "warning_seconds": 30,
+      "enabled": true
+    },
+    "wisdom_rune_warning": {
+      "first_spawn": 420,
+      "interval": 420,
+      "warning_seconds": 30,
+      "enabled": true
+    },
+    "catapult_warning": {
+      "first_spawn": 300,
+      "interval": 300,
+      "warning_seconds": 30,
+      "enabled": true
+    },
+    "creep_wave_warning": {
+      "interval": 30,
+      "warning_seconds": 10,
+      "enabled": false
+    },
+    "day_night_warning": {
+      "cycle_duration": 300,
+      "warning_seconds": 30,
+      "enabled": true
+    },
+    "stack_timing": {
+      "start_second": 35,
+      "window_duration": 5,
+      "enabled": true
+    },
+    "game_milestone_10min": {
+      "time": 600,
+      "enabled": true
+    },
+    "game_milestone_20min": {
+      "time": 1200,
+      "enabled": true
+    },
+    "game_milestone_30min": {
+      "time": 1800,
+      "enabled": true
+    }
+  },
+  "thresholds": {
+    "hero_health_low": {
+      "value": 25,
+      "enabled": true
+    },
+    "hero_health_critical": {
+      "value": 10,
+      "enabled": true
+    },
+    "hero_mana_low": {
+      "value": 15,
+      "enabled": true
+    },
+    "hero_death": {
+      "enabled": true
+    },
+    "hero_level_up": {
+      "enabled": true
+    },
+    "hero_ultimate_ready": {
+      "level": 6,
+      "enabled": true
+    },
+    "score_change": {
+      "enabled": true
+    },
+    "game_state_change": {
+      "enabled": true
+    }
+  },
+  "throttle": {
+    "hero_health_low": 10,
+    "hero_mana_low": 10,
+    "stack_timing": 60,
+    "default": 5
+  },
+  "audio": {
+    "cache_enabled": true,
+    "cache_path": "./voice-cache",
+    "tts_provider": "elevenlabs",
+    "voice_speed": 1.0,
+    "voice_stability": 0.5,
+    "voice_similarity": 0.75
+  },
+  "debug": {
+    "log_level": "info",
+    "log_events": true,
+    "save_ticks": false,
+    "show_timings": true
+  }
+}

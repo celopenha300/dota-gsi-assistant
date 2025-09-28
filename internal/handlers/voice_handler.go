@@ -2,12 +2,14 @@ package handlers
 
 import (
 	"bytes"
+	"dota-gsi-server/internal/config"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gopxl/beep"
@@ -34,17 +36,26 @@ func NewVoiceHandler(apiKey, voiceID, cachePath string, logger *logrus.Entry) (*
 		return nil, fmt.Errorf("ELEVENLABS_VOICE_ID is required when ELEVENLABS_API_KEY is provided")
 	}
 
+	// Get cache path from dynamic config or fallback to static
+	finalCachePath := cachePath
+	if config.Dynamic != nil {
+		if dynamicPath := config.Dynamic.GetString("audio.cache_path"); dynamicPath != "" {
+			finalCachePath = dynamicPath
+			logger.WithField("cache_path", finalCachePath).Info("Using dynamic config for voice cache path")
+		}
+	}
+
 	// Create cache directory
-	if err := os.MkdirAll(cachePath, 0755); err != nil {
+	if err := os.MkdirAll(finalCachePath, 0755); err != nil {
 		return nil, fmt.Errorf("failed to create voice cache directory: %w", err)
 	}
 
 	enabled := apiKey != ""
-	
+
 	vh := &VoiceHandler{
 		apiKey:    apiKey,
 		voiceID:   voiceID,
-		cachePath: cachePath,
+		cachePath: finalCachePath,
 		logger:    logger,
 		enabled:   enabled,
 	}
@@ -72,7 +83,7 @@ func (vh *VoiceHandler) Handle(eventType string, data interface{}) {
 
 	message := vh.getMessageForEvent(eventType, data)
 	if message != "" {
-		vh.speak(message)
+		vh.speakWithData(message, eventType, data)
 	}
 }
 
@@ -89,13 +100,24 @@ func (vh *VoiceHandler) initSpeaker() {
 	vh.logger.Info("🔊 Voice speaker initialized")
 }
 
-// speak generates and plays voice audio
-func (vh *VoiceHandler) speak(text string) {
+// speak generates and plays voice audio with semantic caching
+func (vh *VoiceHandler) speakWithData(text string, eventType string, data interface{}) {
 	go func() {
-		// Check cache first
-		cacheFile := vh.getCacheFilePath(text)
+		// Try semantic cache path first
+		cacheFile := vh.getCacheFilePathSemantic(eventType, data)
+
+		// Check if semantic cache file exists
 		if _, err := os.Stat(cacheFile); err == nil {
+			vh.logger.WithField("cache_file", filepath.Base(cacheFile)).Debug("Using semantic cache")
 			vh.playAudioFile(cacheFile)
+			return
+		}
+
+		// Fallback to hash-based cache
+		hashCacheFile := vh.getCacheFilePath(text)
+		if _, err := os.Stat(hashCacheFile); err == nil {
+			vh.logger.WithField("cache_file", filepath.Base(hashCacheFile)).Debug("Using hash cache")
+			vh.playAudioFile(hashCacheFile)
 			return
 		}
 
@@ -106,9 +128,13 @@ func (vh *VoiceHandler) speak(text string) {
 			return
 		}
 
-		// Save to cache
+		// Save to semantic cache path
 		if err := os.WriteFile(cacheFile, audioData, 0644); err != nil {
 			vh.logger.WithError(err).Error("Failed to cache audio")
+			// Try hash-based cache as fallback
+			if err := os.WriteFile(hashCacheFile, audioData, 0644); err != nil {
+				vh.logger.WithError(err).Error("Failed to cache audio (fallback)")
+			}
 		}
 
 		// Play audio
@@ -116,12 +142,17 @@ func (vh *VoiceHandler) speak(text string) {
 	}()
 }
 
+// speak generates and plays voice audio (legacy method for compatibility)
+func (vh *VoiceHandler) speak(text string) {
+	vh.speakWithData(text, "", nil)
+}
+
 // generateVoice calls ElevenLabs API
 func (vh *VoiceHandler) generateVoice(text string) ([]byte, error) {
 	url := fmt.Sprintf("https://api.elevenlabs.io/v1/text-to-speech/%s", vh.voiceID)
-	
+
 	payload := map[string]interface{}{
-		"text": text,
+		"text":     text,
 		"model_id": "eleven_multilingual_v2",
 		"voice_settings": map[string]interface{}{
 			"stability":        0.5,
@@ -130,7 +161,7 @@ func (vh *VoiceHandler) generateVoice(text string) ([]byte, error) {
 	}
 
 	jsonData, _ := json.Marshal(payload)
-	
+
 	req, err := http.NewRequest("POST", url, bytes.NewBuffer(jsonData))
 	if err != nil {
 		return nil, err
@@ -186,7 +217,7 @@ func (vh *VoiceHandler) playAudioFile(filePath string) {
 
 	// Resample if needed
 	resampled := beep.Resample(4, format.SampleRate, 22050, streamer)
-	
+
 	// Play audio
 	done := make(chan bool)
 	speaker.Play(beep.Seq(resampled, beep.Callback(func() {
@@ -196,48 +227,273 @@ func (vh *VoiceHandler) playAudioFile(filePath string) {
 	<-done
 }
 
-// getCacheFilePath generates cache file path for text
+// getCacheFilePath generates cache file path based on text hash
 func (vh *VoiceHandler) getCacheFilePath(text string) string {
-	// Simple hash-based filename
-	filename := fmt.Sprintf("voice_%x.mp3", []byte(text))
-	return filepath.Join(vh.cachePath, filename)
+	// Check dynamic config for cache path updates
+	cachePath := vh.cachePath
+	if config.Dynamic != nil {
+		if dynamicPath := config.Dynamic.GetString("audio.cache_path"); dynamicPath != "" {
+			cachePath = dynamicPath
+		}
+	}
+	// Create filename based on text content for parameter-aware caching
+	// This ensures different parameters generate different cache files
+	// e.g., "Runa em 30 segundos" -> different file than "Runa em 20 segundos"
+	hash := fmt.Sprintf("%x", []byte(text))
+
+	// Limit hash length for filesystem compatibility
+	if len(hash) > 16 {
+		hash = hash[:16]
+	}
+
+	filename := fmt.Sprintf("voice_%s.mp3", hash)
+	return filepath.Join(cachePath, filename)
 }
 
-// getMessageForEvent returns Portuguese message for event
-func (vh *VoiceHandler) getMessageForEvent(eventType string, data interface{}) string {
+// getCacheFilePathSemantic generates semantic cache file path based on event type and parameters
+func (vh *VoiceHandler) getCacheFilePathSemantic(eventType string, data interface{}) string {
+	// Check dynamic config for cache path updates
+	cachePath := vh.cachePath
+	if config.Dynamic != nil {
+		if dynamicPath := config.Dynamic.GetString("audio.cache_path"); dynamicPath != "" {
+			cachePath = dynamicPath
+		}
+	}
+
+	// Convert data to map for easier access
+	dataMap := make(map[string]interface{})
+	if m, ok := data.(map[string]interface{}); ok {
+		dataMap = m
+	}
+
+	var filename string
+
+	// Generate semantic filenames based on event type and parameters
 	switch eventType {
-	case EventGameStateChange:
-		if payload, ok := data.(map[string]interface{}); ok {
-			if to, exists := payload["to"]; exists {
-				return vh.getGameStateMessage(to.(string))
+	// Rune warnings with timing
+	case "bounty_rune_warning", "power_rune_warning", "wisdom_rune_warning":
+		if seconds, exists := dataMap["warning_seconds"]; exists {
+			filename = fmt.Sprintf("%s_%ds.mp3", eventType, seconds)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	// Hero events with values
+	case "hero_health_low", "hero_health_critical":
+		if health, exists := dataMap["health"]; exists {
+			filename = fmt.Sprintf("%s_%dpct.mp3", eventType, health)
+		} else if value, exists := dataMap["value"]; exists {
+			filename = fmt.Sprintf("%s_%dpct.mp3", eventType, value)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "hero_mana_low":
+		if mana, exists := dataMap["mana"]; exists {
+			filename = fmt.Sprintf("%s_%dpct.mp3", eventType, mana)
+		} else if value, exists := dataMap["value"]; exists {
+			filename = fmt.Sprintf("%s_%dpct.mp3", eventType, value)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "hero_level_up", "hero_ultimate_ready":
+		if level, exists := dataMap["level"]; exists {
+			filename = fmt.Sprintf("%s_lv%d.mp3", eventType, level)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "hero_death":
+		if deathsDiff, exists := dataMap["deaths_diff"]; exists {
+			filename = fmt.Sprintf("%s_%dx.mp3", eventType, deathsDiff)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	// Timing events
+	case "catapult_warning", "creep_wave_warning":
+		if seconds, exists := dataMap["warning_seconds"]; exists {
+			filename = fmt.Sprintf("%s_%ds.mp3", eventType, seconds)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "day_night_warning":
+		if subkey, exists := dataMap["subkey"]; exists {
+			if seconds, exists := dataMap["warning_seconds"]; exists {
+				filename = fmt.Sprintf("%s_%s_%ds.mp3", eventType, subkey, seconds)
+			} else {
+				filename = fmt.Sprintf("%s_%s.mp3", eventType, subkey)
+			}
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "day_night_change":
+		if isDaytime, exists := dataMap["daytime"]; exists {
+			if isDaytime.(bool) {
+				filename = "day_night_change_day.mp3"
+			} else {
+				filename = "day_night_change_night.mp3"
+			}
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "game_state_change":
+		if to, exists := dataMap["to"]; exists {
+			state := strings.ToLower(strings.ReplaceAll(to.(string), "_", ""))
+			filename = fmt.Sprintf("%s_%s.mp3", eventType, state)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	case "score_change":
+		if radiantScore, rExists := dataMap["radiant_score"]; rExists {
+			if direScore, dExists := dataMap["dire_score"]; dExists {
+				if radiantDiff, exists := dataMap["radiant_diff"]; exists {
+					if radiantDiff.(int64) > 0 {
+						filename = fmt.Sprintf("score_radiant_%dv%d.mp3", radiantScore, direScore)
+					} else {
+						filename = fmt.Sprintf("score_dire_%dv%d.mp3", direScore, radiantScore)
+					}
+				} else {
+					filename = fmt.Sprintf("score_%dv%d.mp3", radiantScore, direScore)
+				}
+			} else {
+				filename = fmt.Sprintf("%s.mp3", eventType)
+			}
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	// Milestone events
+	case "game_milestone_10min", "game_milestone_20min", "game_milestone_30min":
+		filename = fmt.Sprintf("%s.mp3", eventType)
+
+	case "stack_timing":
+		if minute, exists := dataMap["minute"]; exists {
+			filename = fmt.Sprintf("%s_min%d.mp3", eventType, minute)
+		} else {
+			filename = fmt.Sprintf("%s.mp3", eventType)
+		}
+
+	default:
+		// Fallback to simple event type naming
+		filename = fmt.Sprintf("%s.mp3", strings.ReplaceAll(eventType, " ", "_"))
+	}
+
+	// Sanitize filename
+	filename = strings.ToLower(filename)
+	filename = strings.ReplaceAll(filename, " ", "_")
+
+	return filepath.Join(cachePath, filename)
+}
+
+
+// getMessageForEvent returns message using dynamic config templates
+func (vh *VoiceHandler) getMessageForEvent(eventType string, data interface{}) string {
+	// Use dynamic config if available
+	if config.Dynamic != nil {
+		// Convert data to map if needed
+		dataMap := make(map[string]interface{})
+		if m, ok := data.(map[string]interface{}); ok {
+			dataMap = m
+		}
+
+		// Special handling for game state changes
+		if eventType == "game_state_change" {
+			if to, exists := dataMap["to"]; exists {
+				dataMap["subkey"] = to.(string)
+				return config.Dynamic.GetMessage("game_state_change", dataMap)
 			}
 		}
-	case EventHeroHealthLow:
-		return "Vida baixa!"
-	case EventHeroManaLow:
-		return "Mana baixa!"
-	case EventHeroDeath:
-		if payload, ok := data.(map[string]interface{}); ok {
-			if deathsDiff, exists := payload["deaths_diff"]; exists {
+
+		// Special handling for day/night changes
+		if eventType == "day_night_change" {
+			if isDaytime, exists := dataMap["daytime"]; exists {
+				if isDaytime.(bool) {
+					dataMap["subkey"] = "day"
+				} else {
+					dataMap["subkey"] = "night"
+				}
+				return config.Dynamic.GetMessage("day_night_change", dataMap)
+			}
+		}
+
+		// Special handling for day/night warnings
+		if eventType == "day_night_warning" {
+			if subkey, exists := dataMap["subkey"]; exists {
+				return config.Dynamic.GetMessage("day_night_warning."+subkey.(string), dataMap)
+			}
+		}
+
+		// Special handling for score changes
+		if eventType == "score_change" {
+			if radiantDiff, exists := dataMap["radiant_diff"]; exists {
+				if radiantDiff.(int64) > 0 {
+					dataMap["subkey"] = "radiant"
+				} else {
+					dataMap["subkey"] = "dire"
+				}
+				return config.Dynamic.GetMessage("score_change", dataMap)
+			}
+		}
+
+		// Special handling for death (singular vs plural)
+		if eventType == "hero_death" {
+			if deathsDiff, exists := dataMap["deaths_diff"]; exists {
 				if diff := deathsDiff.(int64); diff > 1 {
-					return "Você morreu várias vezes!"
+					return config.Dynamic.GetMessage("hero_death_multiple", dataMap)
 				}
 			}
+			return config.Dynamic.GetMessage("hero_death", dataMap)
 		}
-		return "Você morreu!"
-	case EventHeroLevelUp:
-		if payload, ok := data.(map[string]interface{}); ok {
-			if level, exists := payload["level"]; exists {
-				return fmt.Sprintf("Level %d alcançado!", level)
-			}
+
+		// Get message from config
+		message := config.Dynamic.GetMessage(eventType, dataMap)
+		if message != "" && message != eventType {
+			return message
 		}
-		return "Level up!"
-	case EventUltimateReady:
-		return "Ultimate pronto!"
-	case EventTPReady:
-		return "TP disponível!"
 	}
-	return ""
+
+	// Fallback to hardcoded messages
+	return vh.getStaticMessage(eventType, data)
+}
+
+// getStaticMessage returns hardcoded fallback messages
+func (vh *VoiceHandler) getStaticMessage(eventType string, data interface{}) string {
+	switch eventType {
+	case "hero_health_low":
+		return "Vida baixa!"
+	case "hero_mana_low":
+		return "Mana baixa!"
+	case "hero_death":
+		return "Você morreu!"
+	case "hero_level_up":
+		return "Level up!"
+	case "hero_ultimate_ready":
+		return "Ultimate pronto!"
+	case "bounty_rune_warning":
+		return "Runa de recompensa em breve!"
+	case "power_rune_warning":
+		return "Runa de poder em breve!"
+	case "wisdom_rune_warning":
+		return "Runa de sabedoria em breve!"
+	case "catapult_warning":
+		return "Catapulta chegando!"
+	case "stack_timing":
+		return "Hora de stackar!"
+	case "game_milestone_10min":
+		return "10 minutos de jogo!"
+	case "game_milestone_20min":
+		return "20 minutos de jogo!"
+	case "game_milestone_30min":
+		return "30 minutos de jogo!"
+	default:
+		return ""
+	}
 }
 
 // getGameStateMessage returns Portuguese message for game state

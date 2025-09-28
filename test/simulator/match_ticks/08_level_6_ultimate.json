@@ -1,0 +1,192 @@
+{
+  "provider": {
+    "name": "Dota 2",
+    "appid": 570,
+    "version": 41,
+    "timestamp": 1642679520
+  },
+  "map": {
+    "name": "start",
+    "matchid": "6850442234",
+    "game_time": 720,
+    "clock_time": 720,
+    "daytime": true,
+    "nightstalker_night": false,
+    "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+    "radiant_score": 3,
+    "dire_score": 2,
+    "customgamename": "",
+    "ward_purchase_cooldown": 0
+  },
+  "player": {
+    "steamid": "76561198123456789",
+    "name": "TestPlayer",
+    "activity": "playing",
+    "kills": 1,
+    "deaths": 1,
+    "assists": 2,
+    "last_hits": 78,
+    "denies": 12,
+    "kill_streak": 1,
+    "team_name": "radiant",
+    "gold": 2840,
+    "gold_reliable": 1200,
+    "gold_unreliable": 1640,
+    "gpm": 355,
+    "xpm": 380
+  },
+  "hero": {
+    "xpos": -4200,
+    "ypos": -4800,
+    "id": 1,
+    "name": "npc_dota_hero_antimage",
+    "level": 6,
+    "alive": true,
+    "respawn_seconds": 0,
+    "buyback_cost": 100,
+    "buyback_cooldown": 0,
+    "health": 920,
+    "max_health": 920,
+    "health_percent": 100,
+    "mana": 387,
+    "max_mana": 387,
+    "mana_percent": 100,
+    "silenced": false,
+    "stunned": false,
+    "disarmed": false,
+    "magicimmune": false,
+    "hexed": false,
+    "muted": false,
+    "break": false,
+    "aghanims_scepter": false,
+    "aghanims_shard": false,
+    "smoked": false,
+    "has_debuff": false,
+    "selected_unit": true
+  },
+  "abilities": {
+    "ability0": {
+      "name": "antimage_mana_break",
+      "level": 3,
+      "can_cast": false,
+      "passive": true,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability1": {
+      "name": "antimage_blink",
+      "level": 2,
+      "can_cast": true,
+      "passive": false,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability2": {
+      "name": "antimage_spell_shield",
+      "level": 0,
+      "can_cast": false,
+      "passive": true,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability3": {
+      "name": "antimage_mana_void",
+      "level": 1,
+      "can_cast": true,
+      "passive": false,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": true
+    }
+  },
+  "items": {
+    "slot0": {
+      "name": "item_ring_of_health",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot1": {
+      "name": "item_boots",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot2": {
+      "name": "item_wraith_band",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot3": {
+      "name": "item_quelling_blade",
+      "purchaser": 0,
+      "can_cast": true,
+      "cooldown": 0,
+      "passive": false,
+      "charges": 0
+    },
+    "slot4": {
+      "name": "item_wraith_band",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot5": {
+      "name": "item_stout_shield",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "stash0": {
+      "name": "item_void_stone",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "stash1": {
+      "name": "item_broadsword",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "stash2": {
+      "name": "empty"
+    },
+    "stash3": {
+      "name": "empty"
+    },
+    "stash4": {
+      "name": "empty"
+    },
+    "stash5": {
+      "name": "empty"
+    },
+    "teleport0": {
+      "name": "item_tpscroll",
+      "purchaser": 0,
+      "can_cast": true,
+      "cooldown": 0,
+      "passive": false,
+      "charges": 1
+    }
+  },
+  "wearables": {}
+}

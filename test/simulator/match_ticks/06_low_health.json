@@ -1,0 +1,182 @@
+{
+  "provider": {
+    "name": "Dota 2",
+    "appid": 570,
+    "version": 41,
+    "timestamp": 1642679310
+  },
+  "map": {
+    "name": "start",
+    "matchid": "6850442234",
+    "game_time": 420,
+    "clock_time": 420,
+    "daytime": false,
+    "nightstalker_night": false,
+    "game_state": "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS",
+    "radiant_score": 0,
+    "dire_score": 0,
+    "customgamename": "",
+    "ward_purchase_cooldown": 0
+  },
+  "player": {
+    "steamid": "76561198123456789",
+    "name": "TestPlayer",
+    "activity": "playing",
+    "kills": 0,
+    "deaths": 0,
+    "assists": 0,
+    "last_hits": 45,
+    "denies": 6,
+    "kill_streak": 0,
+    "team_name": "radiant",
+    "gold": 1680,
+    "gold_reliable": 635,
+    "gold_unreliable": 1045,
+    "gpm": 240,
+    "xpm": 205
+  },
+  "hero": {
+    "xpos": -4800,
+    "ypos": -5100,
+    "id": 1,
+    "name": "npc_dota_hero_antimage",
+    "level": 4,
+    "alive": true,
+    "respawn_seconds": 0,
+    "buyback_cost": 0,
+    "buyback_cooldown": 0,
+    "health": 160,
+    "max_health": 800,
+    "health_percent": 20,
+    "mana": 105,
+    "max_mana": 339,
+    "mana_percent": 30,
+    "silenced": false,
+    "stunned": false,
+    "disarmed": false,
+    "magicimmune": false,
+    "hexed": false,
+    "muted": false,
+    "break": false,
+    "aghanims_scepter": false,
+    "aghanims_shard": false,
+    "smoked": false,
+    "has_debuff": false,
+    "selected_unit": true
+  },
+  "abilities": {
+    "ability0": {
+      "name": "antimage_mana_break",
+      "level": 2,
+      "can_cast": false,
+      "passive": true,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability1": {
+      "name": "antimage_blink",
+      "level": 2,
+      "can_cast": true,
+      "passive": false,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability2": {
+      "name": "antimage_spell_shield",
+      "level": 0,
+      "can_cast": false,
+      "passive": true,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": false
+    },
+    "ability3": {
+      "name": "antimage_mana_void",
+      "level": 0,
+      "can_cast": false,
+      "passive": false,
+      "ability_active": false,
+      "cooldown": 0,
+      "ultimate": true
+    }
+  },
+  "items": {
+    "slot0": {
+      "name": "item_tango",
+      "purchaser": 0,
+      "can_cast": true,
+      "cooldown": 0,
+      "passive": false,
+      "charges": 0
+    },
+    "slot1": {
+      "name": "item_boots",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot2": {
+      "name": "item_wraith_band",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot3": {
+      "name": "item_quelling_blade",
+      "purchaser": 0,
+      "can_cast": true,
+      "cooldown": 0,
+      "passive": false,
+      "charges": 0
+    },
+    "slot4": {
+      "name": "item_wraith_band",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "slot5": {
+      "name": "empty"
+    },
+    "stash0": {
+      "name": "item_ring_of_health",
+      "purchaser": 0,
+      "can_cast": false,
+      "cooldown": 0,
+      "passive": true,
+      "charges": 0
+    },
+    "stash1": {
+      "name": "empty"
+    },
+    "stash2": {
+      "name": "empty"
+    },
+    "stash3": {
+      "name": "empty"
+    },
+    "stash4": {
+      "name": "empty"
+    },
+    "stash5": {
+      "name": "empty"
+    },
+    "teleport0": {
+      "name": "item_tpscroll",
+      "purchaser": 0,
+      "can_cast": true,
+      "cooldown": 0,
+      "passive": false,
+      "charges": 1
+    }
+  },
+  "wearables": {}
+}

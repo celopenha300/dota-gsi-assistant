@@ -1,8 +1,10 @@
 package consumers
 
 import (
+	"dota-gsi-server/internal/config"
 	"dota-gsi-server/internal/events"
 	"dota-gsi-server/internal/handlers"
+	"fmt"
 
 	"github.com/sirupsen/logrus"
 	"github.com/tidwall/gjson"
@@ -64,27 +66,33 @@ func (mc *MapConsumer) processMapChanges(event events.TickEvent) {
 
 	// Check for game state changes
 	if gameState != "" && gameState != mc.lastGameState && mc.lastGameState != "" {
-		mc.handleEvent(handlers.EventGameStateChange, map[string]interface{}{
-			"from": mc.lastGameState,
-			"to":   gameState,
-		})
+		if mc.isEventEnabled("game_state_change") {
+			mc.handleEvent("game_state_change", map[string]interface{}{
+				"from": mc.lastGameState,
+				"to":   gameState,
+			})
+		}
 	}
 
 	// Check for day/night changes
 	if daytime != mc.lastDaytime && mc.lastGameState != "" {
-		mc.handleEvent(handlers.EventDayNightChange, map[string]interface{}{
-			"daytime": daytime,
-		})
+		if mc.isEventEnabled("day_night_change") {
+			mc.handleEvent("day_night_change", map[string]interface{}{
+				"daytime": daytime,
+			})
+		}
 	}
 
 	// Check for score changes
 	if (radiantScore != mc.lastRadScore || direScore != mc.lastDireScore) && mc.lastGameState != "" {
-		mc.handleEvent(handlers.EventScoreChange, map[string]interface{}{
-			"radiant_score": radiantScore,
-			"dire_score":    direScore,
-			"radiant_diff":  radiantScore - mc.lastRadScore,
-			"dire_diff":     direScore - mc.lastDireScore,
-		})
+		if mc.isEventEnabled("score_change") {
+			mc.handleEvent("score_change", map[string]interface{}{
+				"radiant_score": radiantScore,
+				"dire_score":    direScore,
+				"radiant_diff":  radiantScore - mc.lastRadScore,
+				"dire_diff":     direScore - mc.lastDireScore,
+			})
+		}
 	}
 
 	// Update last known values
@@ -92,6 +100,17 @@ func (mc *MapConsumer) processMapChanges(event events.TickEvent) {
 	mc.lastDaytime = daytime
 	mc.lastRadScore = radiantScore
 	mc.lastDireScore = direScore
+}
+
+// isEventEnabled checks if an event is enabled in config
+func (mc *MapConsumer) isEventEnabled(eventType string) bool {
+	if config.Dynamic == nil {
+		return true // Default to enabled
+	}
+
+	// Check in thresholds section for map events
+	path := fmt.Sprintf("thresholds.%s.enabled", eventType)
+	return config.Dynamic.GetBool(path)
 }
 
 // handleEvent sends event to all handlers

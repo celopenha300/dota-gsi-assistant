@@ -39,6 +39,18 @@ func (cm *ConsumerManager) AddHeroConsumer(eventBus *events.EventBus, handlerLis
 	cm.consumers = append(cm.consumers, heroConsumer)
 }
 
+// AddRuneConsumer adds a RuneConsumer to the manager
+func (cm *ConsumerManager) AddRuneConsumer(eventBus *events.EventBus, handlerList []handlers.Handler) {
+	runeConsumer := NewRuneConsumer(eventBus, cm.logger.WithField("consumer", "rune"), handlerList)
+	cm.consumers = append(cm.consumers, runeConsumer)
+}
+
+// AddTimingConsumer adds a TimingConsumer to the manager
+func (cm *ConsumerManager) AddTimingConsumer(eventBus *events.EventBus, handlerList []handlers.Handler) {
+	timingConsumer := NewTimingConsumer(eventBus, cm.logger.WithField("consumer", "timing"), handlerList)
+	cm.consumers = append(cm.consumers, timingConsumer)
+}
+
 // AddAbilitiesConsumer adds an AbilitiesConsumer to the manager (future implementation)
 func (cm *ConsumerManager) AddAbilitiesConsumer(eventBus *events.EventBus, handlerList []handlers.Handler) {
 	// TODO: Implement AbilitiesConsumer
@@ -58,22 +70,22 @@ func (cm *ConsumerManager) AddItemsConsumer(eventBus *events.EventBus, handlerLi
 // StartAll starts all registered consumers
 func (cm *ConsumerManager) StartAll() {
 	cm.logger.WithField("count", len(cm.consumers)).Info("🚀 Starting all consumers")
-	
+
 	for _, consumer := range cm.consumers {
 		consumer.Start()
 	}
-	
+
 	cm.logger.Info("✅ All consumers started")
 }
 
 // StopAll stops all registered consumers
 func (cm *ConsumerManager) StopAll() {
 	cm.logger.WithField("count", len(cm.consumers)).Info("🛑 Stopping all consumers")
-	
+
 	for _, consumer := range cm.consumers {
 		consumer.Stop()
 	}
-	
+
 	cm.logger.Info("✅ All consumers stopped")
 }
 

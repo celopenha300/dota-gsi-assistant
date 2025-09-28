@@ -1,8 +1,11 @@
 package consumers
 
 import (
+	"dota-gsi-server/internal/config"
 	"dota-gsi-server/internal/events"
 	"dota-gsi-server/internal/handlers"
+	"fmt"
+	"time"
 
 	"github.com/sirupsen/logrus"
 	"github.com/tidwall/gjson"
@@ -10,23 +13,37 @@ import (
 
 // HeroConsumer processes hero-related events (deaths, health, mana, level)
 type HeroConsumer struct {
-	logger      *logrus.Entry
-	lastDeaths  int64
-	lastHealth  int64
-	lastMana    int64
-	lastLevel   int64
-	eventChan   <-chan events.TickEvent
-	stopChan    chan struct{}
-	handlers    []handlers.Handler
+	logger           *logrus.Entry
+	lastDeaths       int64
+	lastHealth       int64
+	lastMana         int64
+	lastLevel        int64
+	eventChan        <-chan events.TickEvent
+	stopChan         chan struct{}
+	handlers         []handlers.Handler
+	eventThrottle    map[string]time.Time // Throttle events to avoid spam
+	throttleDuration time.Duration
 }
 
 // NewHeroConsumer creates a new hero consumer with handlers
 func NewHeroConsumer(eventBus *events.EventBus, logger *logrus.Entry, handlerList []handlers.Handler) *HeroConsumer {
+	throttleSeconds := 10
+	if config.Dynamic != nil {
+		// Use specific throttle for hero health, fallback to default
+		if val := config.Dynamic.GetInt("throttle.hero_health_low"); val > 0 {
+			throttleSeconds = val
+		} else if val := config.Dynamic.GetInt("throttle.default"); val > 0 {
+			throttleSeconds = val
+		}
+	}
+
 	return &HeroConsumer{
-		logger:    logger,
-		eventChan: eventBus.Subscribe(),
-		stopChan:  make(chan struct{}),
-		handlers:  handlerList,
+		logger:           logger,
+		eventChan:        eventBus.Subscribe(),
+		stopChan:         make(chan struct{}),
+		handlers:         handlerList,
+		eventThrottle:    make(map[string]time.Time),
+		throttleDuration: time.Duration(throttleSeconds) * time.Second,
 	}
 }
 
@@ -56,44 +73,76 @@ func (hc *HeroConsumer) consume() {
 
 // processHeroChanges extracts hero data and detects changes
 func (hc *HeroConsumer) processHeroChanges(event events.TickEvent) {
-	// Extract hero data using gjson (selective parsing)
-	deaths := gjson.GetBytes(event.RawJSON, "player.deaths").Int()
-	health := gjson.GetBytes(event.RawJSON, "hero.health_percent").Int()
-	mana := gjson.GetBytes(event.RawJSON, "hero.mana_percent").Int()
-	level := gjson.GetBytes(event.RawJSON, "hero.level").Int()
+	// Parse JSON once for better performance
+	jsonData := gjson.ParseBytes(event.RawJSON)
+
+	// Extract hero data from parsed result
+	deaths := jsonData.Get("player.deaths").Int()
+	health := jsonData.Get("hero.health_percent").Int()
+	mana := jsonData.Get("hero.mana_percent").Int()
+	level := jsonData.Get("hero.level").Int()
 
 	// Check for death events (deaths increased)
 	if deaths > hc.lastDeaths && hc.lastDeaths >= 0 {
-		hc.handleEvent(handlers.EventHeroDeath, map[string]interface{}{
-			"deaths":      deaths,
-			"prev_deaths": hc.lastDeaths,
-			"deaths_diff": deaths - hc.lastDeaths,
-		})
+		if hc.isEventEnabled("hero_death") {
+			hc.handleEvent("hero_death", map[string]interface{}{
+				"deaths":      deaths,
+				"prev_deaths": hc.lastDeaths,
+				"deaths_diff": deaths - hc.lastDeaths,
+			})
+		}
 	}
 
-	// Check for low health (below 25%)
-	if health > 0 && health <= 25 && hc.lastHealth > 25 {
-		hc.handleEvent(handlers.EventHeroHealthLow, map[string]interface{}{
-			"health":      health,
-			"prev_health": hc.lastHealth,
-		})
+	// Get thresholds from config
+	healthThreshold := int64(25)
+	manaThreshold := int64(15)
+	if config.Dynamic != nil {
+		if val := config.Dynamic.GetInt("thresholds.hero_health_low.value"); val > 0 {
+			healthThreshold = int64(val)
+		}
+		if val := config.Dynamic.GetInt("thresholds.hero_mana_low.value"); val > 0 {
+			manaThreshold = int64(val)
+		}
 	}
 
-	// Check for low mana (below 25%)
-	if mana > 0 && mana <= 25 && hc.lastMana > 25 {
-		hc.handleEvent(handlers.EventHeroManaLow, map[string]interface{}{
-			"mana":      mana,
-			"prev_mana": hc.lastMana,
-		})
+	// Check for low health
+	if health > 0 && health <= healthThreshold && hc.lastHealth > healthThreshold {
+		if hc.isEventEnabled("hero_health_low") && hc.canTriggerEvent("hero_health_low") {
+			hc.handleEvent("hero_health_low", map[string]interface{}{
+				"health":      health,
+				"prev_health": hc.lastHealth,
+				"value":       healthThreshold,
+			})
+		}
+	}
+
+	// Check for low mana
+	if mana > 0 && mana <= manaThreshold && hc.lastMana > manaThreshold {
+		if hc.isEventEnabled("hero_mana_low") && hc.canTriggerEvent("hero_mana_low") {
+			hc.handleEvent("hero_mana_low", map[string]interface{}{
+				"mana":      mana,
+				"prev_mana": hc.lastMana,
+				"value":     manaThreshold,
+			})
+		}
 	}
 
 	// Check for level up
 	if level > hc.lastLevel && hc.lastLevel > 0 {
-		hc.handleEvent(handlers.EventHeroLevelUp, map[string]interface{}{
-			"level":      level,
-			"prev_level": hc.lastLevel,
-			"level_diff": level - hc.lastLevel,
-		})
+		if hc.isEventEnabled("hero_level_up") {
+			hc.handleEvent("hero_level_up", map[string]interface{}{
+				"level":      level,
+				"prev_level": hc.lastLevel,
+				"level_diff": level - hc.lastLevel,
+			})
+		}
+
+		// Check for ultimate ready at level 6
+		if level == 6 && hc.lastLevel < 6 && hc.isEventEnabled("hero_ultimate_ready") {
+			hc.handleEvent("hero_ultimate_ready", map[string]interface{}{
+				"level": level,
+			})
+		}
 	}
 
 	// Update last known values (only if we have valid data)
@@ -109,6 +158,26 @@ func (hc *HeroConsumer) processHeroChanges(event events.TickEvent) {
 	if level > 0 {
 		hc.lastLevel = level
 	}
+}
+
+// canTriggerEvent checks if enough time has passed since last event
+func (hc *HeroConsumer) canTriggerEvent(eventType string) bool {
+	lastTime, exists := hc.eventThrottle[eventType]
+	if !exists || time.Since(lastTime) > hc.throttleDuration {
+		hc.eventThrottle[eventType] = time.Now()
+		return true
+	}
+	return false
+}
+
+// isEventEnabled checks if an event is enabled in config
+func (hc *HeroConsumer) isEventEnabled(eventType string) bool {
+	if config.Dynamic == nil {
+		return true // Default to enabled
+	}
+
+	path := fmt.Sprintf("thresholds.%s.enabled", eventType)
+	return config.Dynamic.GetBool(path)
 }
 
 // handleEvent sends event to all handlers

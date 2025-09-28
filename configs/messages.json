@@ -1,0 +1,46 @@
+{
+  "bounty_rune_warning": "Runa de recompensa em {{.warning_seconds}} segundos",
+  "power_rune_warning": "Runa de poder em {{.warning_seconds}} segundos",
+  "wisdom_rune_warning": "Runa de sabedoria em {{.warning_seconds}} segundos",
+
+  "catapult_warning": "Catapulta chegará em {{.warning_seconds}} segundos",
+  "creep_wave_warning": "Creeps nascerão em {{.warning_seconds}} segundos",
+  "day_night_warning": {
+    "day": "Amanhecerá em {{.warning_seconds}} segundos",
+    "night": "Anoitecerá em {{.warning_seconds}} segundos"
+  },
+
+  "stack_timing": "Hora de stackar os neutrals",
+
+  "game_milestone_10min": "10 minutos de jogo. Early game terminando",
+  "game_milestone_20min": "20 minutos. Entrando no mid game",
+  "game_milestone_30min": "30 minutos. Late game se aproxima",
+
+  "hero_health_low": "Vida baixa! {{.health}} por cento",
+  "hero_health_critical": "Vida crítica! Apenas {{.health}} por cento",
+  "hero_mana_low": "Mana baixa! {{.mana}} por cento",
+
+  "hero_death": "Você morreu",
+  "hero_death_multiple": "Você morreu {{.deaths_diff}} vezes",
+
+  "hero_level_up": "Level {{.level}}!",
+  "hero_ultimate_ready": "Ultimate disponível! Level {{.level}}",
+
+  "score_change": {
+    "radiant": "Radiant marcou. {{.radiant_score}} a {{.dire_score}}",
+    "dire": "Dire marcou. {{.dire_score}} a {{.radiant_score}}"
+  },
+
+  "game_state_change": {
+    "DOTA_GAMERULES_STATE_HERO_SELECTION": "Seleção de heróis iniciada",
+    "DOTA_GAMERULES_STATE_STRATEGY_TIME": "Tempo de estratégia",
+    "DOTA_GAMERULES_STATE_PRE_GAME": "Preparação para a partida",
+    "DOTA_GAMERULES_STATE_GAME_IN_PROGRESS": "Partida em andamento",
+    "DOTA_GAMERULES_STATE_POST_GAME": "Partida finalizada"
+  },
+
+  "day_night_change": {
+    "day": "Amanheceu",
+    "night": "Anoiteceu"
+  }
+}
